@@ -18,7 +18,7 @@ export const builds = [
   },
   {
     id: 'agentic-cpq',
-    title: 'The agentic CPQ, built in Claude Code',
+    title: 'The agentic CPQ',
     outcome: 'Quote to signed deal, every claim cited.',
     story:
       "A working prototype of how sellers and approvers close deals with Claude. Skills for guided selling, approvals, and renewals run over mock CPQ, context, approval, and audit tools. Claude does the messy work, CPQ does the math, people decide. The agent pre-checks each deal against pricing policy and the margin floor, routes approvers in the fastest valid order, and flags a planted prompt injection. All data is simulated.",
@@ -28,7 +28,7 @@ export const builds = [
   {
     id: 'monetization',
     title: 'The monetization framework',
-    outcome: '$XXXM monthly revenue.',
+    outcome: '$700M revenue.',
     story:
       "Architected the monetization platform behind a pivot from subscription to AI usage-based revenue. Authored the Flex Credit framework powering hundreds of millions in monthly revenue across pre-paid, pre-commit, and pay-go billing models. Agent-level usage tags turned AI consumption from cost-center anxiety into seller-led upsell motion.",
   },
