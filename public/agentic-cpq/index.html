@@ -43,7 +43,10 @@
     border-bottom: 1px solid var(--line);
     backdrop-filter: blur(6px);
   }
-  nav .brand { font-weight: 700; margin-right: 16px; }
+  nav .brand { font-weight: 700; margin-right: 16px; display: flex; align-items: center; gap: 8px; }
+  nav a.logo { padding: 0; margin-right: 10px; display: flex; }
+  nav a.logo:hover { background: none; }
+  nav a.logo img { width: 28px; height: 28px; display: block; }
   nav a {
     color: var(--muted); text-decoration: none; font-size: 14px;
     padding: 6px 10px; border-radius: 6px;
@@ -445,6 +448,7 @@
 <body>
 
 <nav id="nav">
+  <a class="logo" href="/" title="Yichin Lew"><img src="/favicon.svg" alt="Yichin Lew logo"></a>
   <span class="brand">Agentic CPQ</span>
   <a href="#title">Start</a>
   <a href="#problem">Problem</a>
