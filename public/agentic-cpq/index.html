@@ -1,0 +1,1324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agentic CPQ: a Claude Code prototype by Yichin Lew</title>
+<meta name="robots" content="noindex">
+<style>
+  :root {
+    --ink: #1b2430;
+    --muted: #5b6675;
+    --line: #dfe4ea;
+    --bg: #f7f9fb;
+    --card: #ffffff;
+    --accent: #0b8f87;
+    --accent-soft: #e3f4f2;
+    --record: #2f6fd6;
+    --record-soft: #e7effc;
+    --context: #7a4fd0;
+    --context-soft: #efe9fb;
+    --action: #0b8f87;
+    --action-soft: #e3f4f2;
+    --surface: #d9822b;
+    --surface-soft: #fbeedf;
+    --gov: #44505e;
+    --gov-soft: #eceff3;
+    --planned: #9aa4b1;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Helvetica, Arial, sans-serif;
+    color: var(--ink);
+    background: var(--bg);
+    line-height: 1.45;
+  }
+  nav {
+    position: sticky; top: 0; z-index: 10;
+    display: flex; gap: 4px; align-items: center;
+    padding: 10px 24px;
+    background: rgba(255,255,255,0.95);
+    border-bottom: 1px solid var(--line);
+    backdrop-filter: blur(6px);
+  }
+  nav .brand { font-weight: 700; margin-right: 16px; }
+  nav a {
+    color: var(--muted); text-decoration: none; font-size: 14px;
+    padding: 6px 10px; border-radius: 6px;
+  }
+  nav a:hover, nav a.active { background: #f4e6ee; color: #8B3565; }
+  nav .hint { margin-left: auto; font-size: 12px; color: var(--muted); }
+  section {
+    min-height: calc(100vh - 50px);
+    padding: 28px 48px 36px;
+    border-bottom: 1px solid var(--line);
+    scroll-margin-top: 50px;
+  }
+  h1 { font-size: 40px; margin: 0 0 8px; letter-spacing: -0.5px; }
+  h2 { font-size: 30px; margin: 0 0 6px; letter-spacing: -0.3px; }
+  h3 { font-size: 17px; margin: 0 0 8px; }
+  .kicker { color: #8B3565; font-weight: 700; font-size: 13px; text-transform: uppercase; letter-spacing: 1px; }
+  .lede { font-size: 18px; color: var(--muted); max-width: 1000px; margin: 4px 0 18px; }
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px;
+  }
+  .grid { display: grid; gap: 16px; }
+  .g2 { grid-template-columns: 1fr 1fr; }
+  .g3 { grid-template-columns: repeat(3, 1fr); }
+  .g4 { grid-template-columns: repeat(4, 1fr); }
+  ul.tight { margin: 6px 0 0; padding-left: 18px; }
+  ul.tight li { margin: 3px 0; }
+  .pill {
+    display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 999px;
+    background: var(--gov-soft); color: var(--gov); margin-left: 6px; vertical-align: middle;
+  }
+  .quote {
+    font-size: 20px; font-weight: 600; border-left: 4px solid var(--accent);
+    padding: 6px 0 6px 16px; margin: 28px 0 0; max-width: 1000px;
+  }
+
+  /* ---------- Title ---------- */
+  #title { display: flex; flex-direction: column; justify-content: center; }
+  #title .tag { font-size: 22px; color: var(--muted); margin-top: 6px; }
+  #title .three { margin-top: 36px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; max-width: 1100px; }
+  #title .three .card { font-size: 18px; }
+  #title .three b { display: block; font-size: 22px; margin-bottom: 4px; }
+
+  /* ---------- Problem ---------- */
+  .prob-row { display: grid; grid-template-columns: 220px 1fr 40px 1fr; gap: 12px; align-items: stretch; margin-bottom: 10px; }
+  .prob-row .label { font-weight: 700; display: flex; align-items: center; }
+  .prob-row .before { background: #fff4f2; border: 1px solid #f3d6d0; border-radius: 10px; padding: 10px 14px; }
+  .prob-row .after { background: var(--accent-soft); border: 1px solid #bfe3df; border-radius: 10px; padding: 10px 14px; }
+  .prob-row mark { background: none; color: var(--accent); font-weight: 700; }
+  .prob-row .arrow { display: flex; align-items: center; justify-content: center; color: var(--accent); font-size: 22px; }
+  .prob-head { display: grid; grid-template-columns: 220px 1fr 40px 1fr; gap: 12px; font-size: 13px; font-weight: 700; color: var(--muted); text-transform: uppercase; margin-bottom: 6px; }
+
+  /* ---------- Architecture ---------- */
+  .arch-wrap { display: grid; grid-template-columns: 1fr 230px; gap: 20px; align-items: start; }
+  .wf-buttons { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  .wf-buttons button {
+    font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+    border: 1px solid var(--line); background: #fff; color: var(--ink);
+    padding: 8px 14px; border-radius: 8px;
+  }
+  .wf-buttons button:hover { border-color: var(--accent); }
+  .wf-buttons button.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .wf-buttons .clear { color: var(--muted); font-weight: 500; }
+  .layer {
+    border-radius: 12px; padding: 8px 12px 10px; margin-bottom: 8px; border: 1px solid var(--line);
+  }
+  .layer .lh { display: flex; align-items: baseline; gap: 10px; margin-bottom: 5px; }
+  .layer .lh b { font-size: 15px; letter-spacing: 0.5px; text-transform: uppercase; }
+  .layer .lh span { font-size: 13px; color: var(--muted); }
+  .layer.surface { background: var(--surface-soft); }
+  .layer.action { background: var(--action-soft); }
+  .layer.substrate { background: #f3f5f8; }
+  .sublayers { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .sub { border-radius: 10px; padding: 10px; }
+  .sub.record { background: var(--record-soft); }
+  .sub.context { background: var(--context-soft); }
+  .sub h4 { margin: 0 0 6px; font-size: 13px; }
+  .sub.record h4 { color: var(--record); }
+  .sub.context h4 { color: var(--context); }
+  .groupname { font-size: 12px; font-weight: 700; color: var(--muted); margin: 6px 0 4px; text-transform: uppercase; letter-spacing: 0.5px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip {
+    font-size: 12.5px; padding: 3px 8px; border-radius: 7px; background: #fff;
+    border: 1px solid var(--line); transition: all 0.2s ease; cursor: default; position: relative;
+  }
+  .chip small { color: var(--muted); font-size: 11px; display: block; }
+  .chip.planned { border-style: dashed; color: var(--muted); }
+  .band {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 4px;
+  }
+  .band .layer { background: var(--gov-soft); margin: 0; }
+  body.hl .chip { opacity: 0.28; }
+  body.hl .chip.lit { opacity: 1; border-color: var(--ink); box-shadow: 0 0 0 2px rgba(11,143,135,0.35); background: #fff; font-weight: 600; }
+  body.hl .layer.surface .chip.lit { box-shadow: 0 0 0 2px rgba(217,130,43,0.5); }
+  body.hl .sub.record .chip.lit { box-shadow: 0 0 0 2px rgba(47,111,214,0.45); }
+  body.hl .sub.context .chip.lit { box-shadow: 0 0 0 2px rgba(122,79,208,0.45); }
+  .side { position: sticky; top: 70px; }
+  .layer.gov { background: var(--gov-soft); }
+  .chips.col { flex-direction: column; }
+  .side-note { font-size: 12px; color: var(--muted); text-align: center; }
+  .wf-caption { min-height: 22px; font-size: 15px; color: var(--accent); font-weight: 600; margin: -2px 0 8px; }
+  .chip small { display: none; }
+  .layer.action .chip small { display: block; }
+  .side .card { min-height: 200px; }
+  .side ol { padding-left: 18px; margin: 8px 0; }
+  .side ol li { margin: 4px 0; font-size: 14px; }
+  .side .why { font-size: 14px; color: var(--muted); margin-top: 10px; border-top: 1px solid var(--line); padding-top: 10px; }
+  .legend { font-size: 12px; color: var(--muted); margin-top: 8px; }
+  .legend .chip { font-size: 11px; padding: 2px 6px; }
+
+  /* ---------- Workflow ---------- */
+  .path { display: flex; gap: 0; align-items: center; overflow-x: auto; padding-bottom: 6px; }
+  .step {
+    flex: 1 1 0; min-width: 0; cursor: pointer; position: relative;
+    background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 8px 8px 10px; margin-right: 14px;
+    transition: all 0.15s ease;
+  }
+  .step:not(:last-child)::after {
+    content: "→"; position: absolute; right: -13px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 16px;
+  }
+  .step .n { font-size: 12px; font-weight: 700; color: var(--accent); }
+  .step .t { font-size: 13px; font-weight: 600; margin-top: 2px; }
+  .step .who { font-size: 11px; color: var(--muted); margin-top: 2px; text-transform: uppercase; letter-spacing: 0.3px; }
+  .step.gate { border-color: #e9c46a; background: #fffaf0; }
+  .step.on { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(11,143,135,0.3); }
+  .phase-row { display: flex; gap: 0; margin-bottom: 6px; font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+  .detail { margin-top: 18px; display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: 16px; }
+  .detail .card h3 { font-size: 15px; }
+  .detail .card p { margin: 4px 0; font-size: 15px; }
+  .detail code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; background: #f1f3f6; padding: 2px 6px; border-radius: 5px; }
+  .branches { margin-top: 18px; }
+  .branches table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .branches th, .branches td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); font-size: 14px; vertical-align: top; }
+  .branches th { background: #f3f5f8; font-size: 12px; text-transform: uppercase; color: var(--muted); }
+  .gatekey { font-size: 12px; color: var(--muted); margin-top: 8px; }
+  .gatekey span { display: inline-block; width: 12px; height: 12px; background: #fffaf0; border: 1px solid #e9c46a; border-radius: 3px; vertical-align: middle; margin-right: 4px; }
+
+  /* ---------- Tables ---------- */
+  table.std { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid var(--line); }
+  table.std th, table.std td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); font-size: 14px; vertical-align: top; }
+  table.std th { background: #f3f5f8; font-size: 12px; text-transform: uppercase; color: var(--muted); }
+  table.std td:first-child { font-weight: 600; white-space: nowrap; }
+
+  .metric { font-size: 30px; font-weight: 700; color: var(--accent); }
+  .metric-label { font-size: 13px; color: var(--muted); }
+
+  .roadmap { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+  .roadmap .card { border-top: 4px solid var(--accent); }
+  .roadmap .card.p0 { border-top-color: var(--gov); }
+  .roadmap .when { font-size: 12px; color: var(--muted); font-weight: 700; }
+
+  .demo-cue {
+    display: inline-flex; align-items: center; gap: 8px; margin-top: 14px;
+    background: #1b2430; color: #fff; font-size: 13px; font-weight: 600;
+    padding: 7px 12px; border-radius: 8px;
+  }
+  .demo-cue::before { content: "▶"; color: #5ee0d6; }
+  .copy {
+    font: inherit; font-size: 12px; cursor: pointer; margin-left: 8px;
+    border: 1px solid var(--line); background: #fff; border-radius: 6px; padding: 2px 8px; color: var(--muted);
+  }
+  .copy.done { color: var(--accent); border-color: var(--accent); }
+  .chip .demo { display: none; font-family: ui-monospace, Menlo, monospace; font-size: 10px; color: var(--accent); }
+  body.showdemo .chip .demo { display: block; }
+  .toggle { font-size: 13px; color: var(--muted); margin-left: auto; display: flex; align-items: center; gap: 6px; cursor: pointer; }
+  .step .does { font-size: 12px; color: var(--ink); margin-top: 4px; line-height: 1.3; min-height: 31px; }
+  .demo-head { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; margin: 14px 0 8px; }
+  .demo-head h3 { margin: 0; }
+  .demo-head .case { color: var(--muted); font-size: 14px; }
+  .who-key { margin-left: auto; font-size: 12px; color: var(--muted); display: flex; gap: 12px; align-items: center; }
+  .who-key i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; vertical-align: middle; }
+  .r-seller { background: #2f6fd6; } .r-approver { background: #d9822b; } .r-anyone { background: #7a8594; }
+  ol.prompts { list-style: none; padding: 0; margin: 0; columns: 2; column-gap: 14px; }
+  ol.prompts .prompt { break-inside: avoid; margin-bottom: 5px; }
+  .prompt {
+    display: grid; grid-template-columns: 22px 78px 1fr auto; gap: 8px; align-items: center;
+    background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--who); border-radius: 8px;
+    padding: 4px 10px; font-size: 13px; transition: all 0.15s ease;
+  }
+  .prompt .pn { font-weight: 700; color: var(--muted); font-size: 12px; }
+  .prompt .pw { font-size: 12px; font-weight: 700; color: var(--who); }
+  .prompt .pt { font-family: ui-monospace, Menlo, monospace; font-size: 12px; line-height: 1.35; }
+  .prompt .opt { font-family: inherit; font-size: 11px; color: var(--muted); font-weight: 600; margin-left: 4px; }
+  .prompt.seller { --who: #2f6fd6; } .prompt.approver { --who: #d9822b; } .prompt.anyone { --who: #7a8594; }
+  .prompt.hot { background: #fffbe8; border-color: #e9c46a; border-left-color: var(--who); box-shadow: 0 0 0 2px rgba(233,196,106,0.55); }
+
+  .path.mini .step { cursor: default; padding: 6px 6px 8px; }
+  .path.mini .step .t { font-size: 12px; }
+  .path.mini .step.reopen { background: #fff1ec; border-color: #e76f51; box-shadow: 0 0 0 2px rgba(231,111,81,0.35); }
+  .path.mini .step.keep { background: var(--accent-soft); border-color: #8fd1ca; }
+  .path.mini .step.skip { opacity: 0.35; }
+  .mini-key { font-size: 12px; color: var(--muted); margin: 6px 0 16px; display: flex; gap: 0; align-items: center; }
+  .mini-key .k { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin: 0 6px 0 18px; vertical-align: middle; }
+  .mini-key .k:first-child { margin-left: 0; }
+  .mini-key .k.reopen { background: #fff1ec; border: 1px solid #e76f51; }
+  .mini-key .k.keep { background: var(--accent-soft); border: 1px solid #8fd1ca; }
+  .mini-key .k.skip { background: #f1f3f6; border: 1px solid #b9c0ca; }
+  .scen-wrap { display: grid; grid-template-columns: 300px 1fr; gap: 16px; align-items: start; }
+  .scen-list { display: grid; grid-template-columns: 1fr; gap: 8px; }
+  .scen {
+    font: inherit; text-align: left; cursor: pointer; background: #fff; border: 1px solid var(--line);
+    border-radius: 10px; padding: 10px 12px;
+  }
+  .scen b { display: block; font-size: 14px; }
+  .scen span { font-size: 12px; color: var(--muted); }
+  .scen:hover { border-color: var(--accent); }
+  .scen.on { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(11,143,135,0.3); }
+  .scen-detail h3 { margin-bottom: 6px; }
+  .scen-detail p { margin: 6px 0; font-size: 15px; }
+  .scen-detail .saves { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); color: var(--accent); font-weight: 600; font-size: 14px; }
+  .scen-detail .try { margin-top: 8px; font-size: 13px; }
+  .tracks { flex: 2.3 1 0; display: flex; flex-direction: column; gap: 6px; margin-right: 18px; position: relative; }
+  .tracks::after { content: "→"; position: absolute; right: -15px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 16px; }
+  .track { display: flex; align-items: stretch; gap: 0; flex: 1; }
+  .track .step { margin-right: 0; flex: 1 1 0; }
+  .track .step::after { display: none; }
+  .track .tl { writing-mode: vertical-rl; transform: rotate(180deg); font-size: 10px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; text-align: center; margin-right: 4px; }
+  .track .ta { display: flex; align-items: center; padding: 0 4px; color: var(--muted); }
+  .track .tpar { flex: 1 1 0; min-height: 0; display: flex; align-items: center; justify-content: center; font-size: 11px; color: var(--muted); font-style: italic; border: 1px dashed var(--line); border-radius: 10px; margin-left: 22px; text-align: center; padding: 4px; }
+  .tracks .step { margin-right: 0; flex: none; display: grid; grid-template-columns: 16px 62px 1fr; column-gap: 6px; align-items: baseline; padding: 5px 8px; }
+  .tracks .step::after { display: none; }
+  .tracks .step .who { display: none; }
+  .tracks .step .does { margin-top: 0; min-height: 0; }
+  .path.mini .tracks .step { grid-template-columns: 18px 1fr; }
+  .stack-label { font-size: 10px; font-weight: 700; color: var(--accent); text-transform: uppercase; letter-spacing: 0.6px; text-align: center; }
+  .showall { color: var(--accent); font-weight: 600; margin-left: 10px; text-decoration: none; }
+  .showall:hover { text-decoration: underline; }
+  .par-wrap { display: flex; gap: 4px; align-items: stretch; }
+  .par-items { flex: 1; display: flex; flex-direction: column; gap: 4px; }
+  .par-bracket { width: 16px; border: 2px solid var(--accent); border-right: none; border-radius: 6px 0 0 6px; position: relative; }
+  .par-bracket span { position: absolute; left: -14px; top: 50%; transform: translateY(-50%) rotate(-90deg); font-size: 9px; font-weight: 700; color: var(--accent); text-transform: uppercase; letter-spacing: 0.5px; white-space: nowrap; }
+  .seq-wrap { display: flex; align-items: center; gap: 4px; }
+  .seq-wrap .step { flex: 1; }
+  .seq-arrow { width: 16px; font-size: 9px; font-weight: 700; color: var(--muted); text-transform: uppercase; writing-mode: vertical-rl; transform: rotate(180deg); text-align: center; }
+  .stack-note { font-size: 10px; color: var(--muted); text-align: center; font-style: italic; }
+  .order-note { margin-top: 10px; font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 18px; border-top: 1px solid var(--line); padding-top: 8px; }
+  .order-note b { color: var(--ink); }
+  .order-note i { font-style: normal; font-weight: 700; color: var(--accent); margin-right: 3px; }
+  .order-note em { color: var(--accent); font-style: normal; font-weight: 600; }
+  .try-list { margin-top: 10px; display: flex; flex-direction: column; gap: 5px; }
+  .try-list .prompt { grid-template-columns: 0 70px 1fr auto; }
+  .worries { margin-top: 8px; }
+  .worry { border-top: 4px solid var(--accent); padding: 20px 24px; }
+  .worry .wq { font-size: 24px; font-weight: 700; margin-bottom: 8px; }
+  .worry ul.tight li { font-size: 17px; margin: 6px 0; }
+  table.persona td, table.persona th { font-size: 16px; padding: 10px 14px; }
+  .risk { border-top: 4px solid #e76f51; }
+  #trust .card h3 { font-size: 18px; }
+  #trust .card p { margin: 4px 0; font-size: 16px; }
+  #trust .card p.fix { color: var(--accent); font-weight: 600; margin-top: 8px; }
+  .card.m { border-top: 4px solid var(--accent); }
+  .mname { font-size: 19px; font-weight: 700; color: var(--accent); }
+  .munit { font-size: 14px; margin-top: 4px; }
+  .mtarget { font-size: 13px; color: var(--muted); margin-top: 8px; }
+  .guard { font-size: 14px; color: var(--muted); margin: 10px 0 0; }
+  .card.risks { margin-top: 18px; border-top: 4px solid #e76f51; }
+  .card.risks table.std td { font-size: 15px; }
+  .card.north { border-top: 4px solid var(--accent); background: var(--accent-soft); padding: 16px 22px; }
+  .nlabel { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: var(--accent); }
+  .ntitle { font-size: 26px; font-weight: 700; margin-top: 2px; }
+  .nsub { font-size: 15px; color: var(--muted); margin-top: 4px; }
+  .prio { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; margin: -6px 0 16px; font-size: 16px; }
+  .prio i { font-style: normal; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 12px; font-weight: 700; margin-right: 6px; }
+  .pwhy { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 13px; color: var(--accent); font-weight: 600; }
+  .bp-row { display: grid; grid-template-columns: 3fr 4fr 3fr; gap: 14px; margin-top: 18px; }
+  .bp-wf { border-radius: 14px; padding: 20px 22px; border: 2px solid; background: #fff; }
+  .bp-wf.gs { border-color: #2f6fd6; } .bp-wf.ac { border-color: var(--accent); } .bp-wf.re { border-color: #7a4fd0; }
+  .bp-name { font-size: 24px; font-weight: 700; }
+  .bp-wf.gs .bp-name { color: #2f6fd6; } .bp-wf.ac .bp-name { color: var(--accent); } .bp-wf.re .bp-name { color: #7a4fd0; }
+  .bp-state { font-size: 15px; color: var(--muted); margin-top: 4px; }
+  .bp-ai { font-size: 17px; margin-top: 12px; }
+  .bp-tag { display: inline-block; margin-top: 12px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; padding: 3px 10px; border-radius: 999px; background: #f1f3f6; color: var(--muted); }
+
+  .bp-row.thread { margin-top: 10px; }
+  .bp-stages { display: flex; gap: 6px; border-top: 3px solid; padding-top: 10px; }
+  .bp-stages.gs { border-color: #2f6fd6; } .bp-stages.ac { border-color: var(--accent); } .bp-stages.re { border-color: #7a4fd0; }
+  .bp-stages span { flex: 1; text-align: center; font-size: 14px; font-weight: 600; padding: 8px 4px; border-radius: 8px; background: #fff; border: 1px solid var(--line); }
+  .bp-stages.gs span { background: var(--record-soft); } .bp-stages.ac span { background: var(--accent-soft); } .bp-stages.re span { background: var(--context-soft); }
+  .bp-loop { margin: 14px 0 0 30%; width: 70%; border: 2px dashed #9aa4b1; border-top: none; height: 28px; border-radius: 0 0 14px 14px; position: relative; }
+  .bp-loop span { position: absolute; left: 50%; bottom: -12px; transform: translateX(-50%); background: var(--bg); padding: 0 10px; font-size: 13px; color: var(--muted); white-space: nowrap; }
+  .bp-loop::before { content: "▲"; position: absolute; left: -8px; top: -14px; color: #9aa4b1; font-size: 12px; }
+  table.rn td { font-size: 15px; } table.rn td:first-child { width: 120px; }
+  .rn-h { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; color: var(--muted); margin: 10px 0 0; }
+  .rn-h.new { color: #7a4fd0; margin-top: 0; }
+  #renewPath .step.new { border-color: #b9a3e6; background: var(--context-soft); }
+  .newtag { font-size: 9px; font-weight: 700; color: #fff; background: #7a4fd0; padding: 1px 5px; border-radius: 4px; text-transform: uppercase; margin-left: 4px; }
+  table.rn th { font-size: 12px; }
+  .draft-note { font-size: 12px; color: var(--muted); }
+  .gs-in { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 16px; }
+  .gs-in .card { border-top: 4px solid #2f6fd6; }
+  .gs-in .ghead { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; color: #2f6fd6; }
+  .gs-in h3 { margin: 4px 0 8px; font-size: 20px; }
+  .gs-in .src { font-size: 12px; color: var(--muted); margin-top: 8px; }
+  .gs-in .flag { color: #b4541a; font-weight: 600; }
+  .gs-arrow { text-align: center; margin: 12px 0; }
+  .gs-arrow span { display: inline-block; background: var(--accent-soft); border: 1px solid var(--accent); color: var(--accent); font-weight: 700; font-size: 14px; padding: 6px 16px; border-radius: 999px; }
+  .gs-out { border: 2px solid var(--accent); border-radius: 14px; padding: 16px 22px; background: #fff; }
+  .gs-out .ghead { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; color: var(--accent); }
+  .gs-out .gs-cols { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 18px; margin-top: 8px; }
+  .gs-out h4 { margin: 0 0 6px; font-size: 15px; }
+  .gs-foot { margin-top: 12px; font-size: 15px; color: var(--muted); }
+  .gs-foot b { color: var(--ink, #1c2430); }
+  .appx .kicker { color: var(--muted); }
+  .cx-flow { display: flex; gap: 8px; align-items: stretch; margin-top: 14px; }
+  .cx-flow .st { flex: 1; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: #fff; }
+  .cx-flow .st b { display: block; font-size: 15px; }
+  .cx-flow .st span { font-size: 13px; color: var(--muted); }
+  .cx-flow .ar { align-self: center; color: var(--muted); }
+  .appx table.std td, .appx table.std th { font-size: 13px; }
+  nav { white-space: nowrap; }
+  nav .dd { position: relative; }
+  nav .ddm { display: none; position: absolute; top: 100%; left: 0; min-width: 220px; background: #fff; border: 1px solid var(--line);
+             border-radius: 10px; box-shadow: 0 10px 28px rgba(0,0,0,0.12); padding: 6px; z-index: 20; }
+  nav .dd:hover .ddm, nav .dd:focus-within .ddm { display: block; }
+  nav .ddm a { display: block; padding: 8px 10px; }
+  nav .nsep { width: 1px; height: 22px; background: var(--line); margin: 0 8px; }
+  nav .ngroup { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; color: #9aa4b1; margin-right: 2px; }
+  nav a.wf::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
+  nav a.wf.gs::before { background: #2f6fd6; } nav a.wf.ac::before { background: var(--accent); } nav a.wf.re::before { background: #7a4fd0; }
+  nav a.appxlink { color: #9aa4b1; }
+  section { position: relative; }
+  a.back { position: absolute; top: 18px; right: 28px; font-size: 13px; font-weight: 600; color: var(--muted); text-decoration: none;
+           border: 1px solid var(--line); background: #fff; padding: 5px 12px; border-radius: 999px; }
+  a.back:hover { color: var(--accent); border-color: var(--accent); }
+  a.bp-wf { display: block; text-decoration: none; color: inherit; cursor: pointer; transition: transform .12s, box-shadow .12s; }
+  a.bp-wf:hover { transform: translateY(-3px); box-shadow: 0 8px 22px rgba(0,0,0,0.10); }
+  a.bp-wf .bp-tag { background: #f1f3f6; }
+  a.bp-wf:hover .bp-tag { background: var(--accent); color: #fff; }
+  .bp-hint { margin-top: 30px; text-align: center; font-size: 14px; color: var(--muted); }
+  .bp-hint a { color: var(--accent); font-weight: 600; text-decoration: none; }
+  .prob-group { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; margin: 10px 0 4px; }
+  .prob-group::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 7px; vertical-align: 0; }
+  .prob-group.gs { color: #2f6fd6; } .prob-group.gs::before { background: #2f6fd6; }
+  .prob-group.ac { color: var(--accent); } .prob-group.ac::before { background: var(--accent); }
+  .prob-group.re { color: #7a4fd0; } .prob-group.re::before { background: #7a4fd0; }
+  #problem .prob-row { margin-bottom: 4px; grid-template-columns: 200px 1fr 30px 1fr; }
+  #problem .prob-head { grid-template-columns: 200px 1fr 30px 1fr; margin-bottom: 2px; }
+  #problem .prob-row .label { font-size: 15px; }
+  #problem .prob-row .before, #problem .prob-row .after { padding: 5px 12px; font-size: 15px; }
+  #problem .prob-group { margin: 6px 0 2px; }
+  #problem .pflow { margin-top: 30px; }
+  #problem .pflow .pf { padding: 8px 14px; }
+  #problem .pflow .pf b { font-size: 16px; }
+  .pflow { display: flex; align-items: stretch; gap: 10px; margin-top: 18px; }
+  .pflow .pf { flex: 1; border-radius: 12px; padding: 12px 16px; }
+  .pflow .pf span { display: block; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 4px; }
+  .pflow .pf b { font-size: 18px; }
+  .pflow .before { background: #fff4f2; border: 1px solid #f3d6d0; } .pflow .before span { color: #b4541a; }
+  .pflow .agent { background: var(--accent-soft); border: 1px solid #bfe3df; } .pflow .agent span { color: var(--accent); }
+  .pflow .you { background: #fff; border: 2px solid #1c2430; } .pflow .you span { color: #1c2430; }
+  .pflow .pa { align-self: center; font-size: 24px; color: var(--accent); }
+  .pf-loop { margin: 8px 0 0 36%; width: 56%; border: 2px dashed #9aa4b1; border-top: none; height: 24px; border-radius: 0 0 14px 14px; position: relative; }
+  .pf-loop span { position: absolute; left: 50%; bottom: -11px; transform: translateX(-50%); background: var(--bg); padding: 0 10px; font-size: 13px; color: var(--muted); white-space: nowrap; }
+  .pf-loop::before { content: "▲"; position: absolute; left: -8px; top: -14px; color: #9aa4b1; font-size: 12px; }
+  .pf-learn { display: flex; align-items: center; gap: 12px; margin-top: 12px; padding: 10px 16px; border-radius: 12px;
+              background: var(--accent-soft); border: 1px solid #bfe3df; font-size: 15px; }
+  .pf-learn i { font-style: normal; font-size: 22px; color: var(--accent); font-weight: 700; }
+  .pf-learn b { color: var(--accent); }
+  .plabel { margin-top: 34px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); }
+  #title .plabel + .three { margin-top: 10px; }
+  .wf-hint { font-size: 12px; color: #9aa4b1; margin-left: 12px; white-space: nowrap; }
+  .wf-bar { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; margin: 14px 0 18px; }
+  .wf-bar .wf-caption:empty { display: none; }
+  .wf-bar .wf-caption { margin-top: 8px; }
+  a.bp-wf.gs:hover { background: var(--record-soft); } a.bp-wf.ac:hover { background: var(--accent-soft); } a.bp-wf.re:hover { background: var(--context-soft); }
+  a.bp-wf.gs:hover .bp-tag { background: #2f6fd6; } a.bp-wf.re:hover .bp-tag { background: #7a4fd0; }
+  .bp-back { margin-top: 16px; text-align: center; font-size: 15px; color: var(--accent); font-weight: 600; }
+  #bigpicture .bp-hint { margin-top: 10px; color: #9aa4b1; font-size: 13px; }
+  .bp-stages a { flex: 1; text-align: center; font-size: 14px; font-weight: 600; padding: 8px 4px; border-radius: 8px; border: 1px solid var(--line);
+                 color: inherit; text-decoration: none; transition: transform .12s, box-shadow .12s; }
+  .bp-stages.gs a { background: var(--record-soft); } .bp-stages.ac a { background: var(--accent-soft); } .bp-stages.re a { background: var(--context-soft); }
+  .bp-stages a:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.10); }
+  .wfpill { display: inline-block; margin: 0 8px; padding: 3px 12px; border-radius: 999px; color: #fff; font-size: 13px; letter-spacing: 0.6px; vertical-align: 1px; }
+  .wfpill.gs { background: #2f6fd6; } .wfpill.ac { background: var(--accent); } .wfpill.re { background: #7a4fd0; }
+  .gs-stage { margin-top: 14px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: #5b6573; }
+  #guided .gs-in { margin-top: 16px; }
+  .gs-best { margin: 8px 0 0; font-size: 14px; color: #2f6fd6; font-weight: 600; }
+  .kicker::before { content: ""; display: inline-block; width: 18px; height: 3px; background: #8B3565; border-radius: 2px; margin-right: 8px; vertical-align: 4px; }
+  .srct { display: inline-block; min-width: 54px; margin-right: 6px; padding: 0 6px; border-radius: 4px; background: #eef1f5;
+           color: #5b6573; font-size: 11px; font-weight: 600; text-align: center; vertical-align: 1px; }
+  #guided .gs-in ul.tight { list-style: none; padding-left: 0; }
+  #prompts.collapsed .prompt { display: none; }
+  #prompts.collapsed .prompt.hot { display: grid; }
+  .scen-hint { font-size: 12px; color: #9aa4b1; margin-top: 8px; }
+  table.rw td, table.rw th { font-size: 14px; }
+  table.rw td.rw-opp b { color: var(--accent); } table.rw td.rw-risk b { color: #c0392b; }
+  .rw-foot { margin-top: 10px; font-size: 12px; color: #9aa4b1; }
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 12px; }
+  .kpis.north2 { display: flex; flex-wrap: wrap; gap: 12px; } .kpis.north2 .kpi { flex: 0 0 auto; }
+  .kpi { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; font-size: 16px; color: #2b3442; }
+  .kpi b { font-size: 18px; color: #1c2430; margin-right: 4px; }
+  .kpi.stack b { display: block; margin-bottom: 4px; }
+  .kpi.stack span { font-size: 15px; color: #4a5463; }
+  ul.rm { margin: 6px 0 0; padding-left: 18px; font-size: 15px; } ul.rm li { margin-bottom: 3px; }
+  #roadmap .card { display: flex; flex-direction: column; }
+  #roadmap .card .pwhy { margin-top: auto; min-height: 4.4em; box-sizing: border-box; }
+  @media print { nav { display: none; } section { page-break-after: always; min-height: auto; } }
+</style>
+</head>
+<body>
+
+<nav id="nav">
+  <span class="brand">Agentic CPQ</span>
+  <a href="#title">Start</a>
+  <a href="#problem">Problem</a>
+  <a href="#architecture">Architecture</a>
+  <a href="#userflow">User flow</a>
+  <div class="dd" data-group="workflows">
+    <a href="#bigpicture" class="ddt">Workflows ▾</a>
+    <div class="ddm">
+      <a href="#bigpicture">Core workflows</a>
+      <a href="#guided" class="wf gs">Guided Selling</a>
+      <a href="#workflow" class="wf ac">Approval &amp; Close</a>
+      <a href="#renew" class="wf re">Renewal &amp; Expansion</a>
+    </div>
+  </div>
+  <a href="#people">People</a>
+  <a href="#trust">Success &amp; Risks</a>
+  <a href="#roadmap">Roadmap</a>
+  <div class="dd" data-group="discussion">
+    <a href="#appx-governance" class="ddt">Discussion ▾</a>
+    <div class="ddm">
+      <a href="#appx-governance">Governance and evals</a>
+      <a href="#appx-consumption">Usage-based pricing</a>
+    </div>
+  </div>
+</nav>
+
+<!-- ============ TITLE ============ -->
+<section id="title">
+  <div class="kicker">Go-to-market systems</div>
+  <h1>The Agentic CPQ</h1>
+  <div class="tag">Faster deals, growing margin, and more time with customers.</div>
+  <div class="three">
+    <div class="card"><b>The agent does the messy work</b>Gathers context, routes, and brings clear next steps.</div>
+    <div class="card"><b>Trust comes first</b>Always right and verifiable. CPQ does the math, every claim is cited, and people sign off.</div>
+    <div class="card"><b>Level up people</b>People judge and decide. Their time moves to customers and the calls only they can make.</div>
+  </div>
+  <p class="lede" style="margin-top:32px">A working prototype by <a href="https://lyichin.github.io">Yichin Lew</a>. Built in Claude Code as an agent with skills (<code>/build-quote</code>, <code>/request-approval</code>, <code>/review-approval</code>, <code>/renew</code>) over mock CPQ, context, approval, and audit tools. All companies, people, and numbers are simulated. Use the arrow keys or the top nav to move through the slides.</p>
+</section>
+
+<!-- ============ 1. PROBLEM ============ -->
+<section id="problem">
+  <div class="kicker">The problem</div>
+  <h2>Turn scattered discovery into a deal everyone can say yes to.</h2>
+  <p class="lede">A construct the customer accepts, that leadership, Deal Desk, and the CFO approve fast. <b>Speed and profit.</b></p>
+
+  <div class="prob-head"><div></div><div>Today</div><div></div><div>With the agent</div></div>
+  <div id="problemRows"></div>
+
+  <div class="pflow">
+    <div class="pf before"><span>Today</span><b>Messy · scattered · missing</b></div>
+    <div class="pa">→</div>
+    <div class="pf agent"><span>The agent</span><b>Clear · suggested · cited · trusted</b></div>
+    <div class="pa">→</div>
+    <div class="pf you"><span>You</span><b>You judge · you make the impact</b></div>
+  </div>
+  <div class="pf-learn"><i>↻</i><span><b>Over time:</b> it learns from your judgment and repeated calls become rules. Your time moves to <b>customers, insights, and relationships</b>.</span></div>
+</section>
+
+<!-- ============ 2. ARCHITECTURE ============ -->
+<section id="architecture">
+  <div class="kicker">Architecture · how it works</div>
+  <h2>Context in. The agent reasons. People act where they work.</h2>
+  <p class="lede">A platform, not a single agent: <b>reusable AI primitives</b> power all workflows.</p>
+
+  <div class="wf-bar">
+    <div style="display:flex;align-items:center"><div class="wf-buttons" id="wfButtons"></div><span class="wf-hint">Click one to see what lights up.</span><label class="toggle"><input type="checkbox" id="demoToggle"> Show demo files</label></div>
+    <div class="wf-caption" id="wfCaption"></div>
+  </div>
+
+  <div class="arch-wrap">
+    <div>
+      <div class="layer surface">
+        <div class="lh"><b>Surface</b><span><b style="text-transform:none;font-size:13px;letter-spacing:0">Where people work.</b> Today and tomorrow.</span></div>
+        <div class="chips" id="L-surface"></div>
+      </div>
+
+      <div class="layer action">
+        <div class="lh"><b>Capabilities</b><span><b style="text-transform:none;font-size:13px;letter-spacing:0">System of action.</b> Claude: reasons, routes, drafts.</span></div>
+        <div class="groupname">Skills (entry points)</div>
+        <div class="chips" id="L-skills"></div>
+        <div class="groupname">Primitives (reusable tools)</div>
+        <div class="chips" id="L-prims"></div>
+      </div>
+
+      <div class="layer substrate">
+        <div class="lh"><b>Substrate</b><span><b style="text-transform:none;font-size:13px;letter-spacing:0">System of record and context.</b> Democratized data.</span></div>
+        <div class="sublayers">
+          <div class="sub record">
+            <h4>System of record · CPQ / Revenue Cloud</h4>
+            <div class="chips" id="L-record"></div>
+          </div>
+          <div class="sub context">
+            <h4>System of context · Data platform</h4>
+            <div class="chips" id="L-context"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="legend">Dashed = planned. Hover a box for detail.</div>
+    </div>
+
+    <div class="side">
+      <div class="layer gov">
+        <div class="lh"><b>Governance</b></div>
+        <div class="chips col" id="L-gov"></div>
+      </div>
+      <div class="layer gov">
+        <div class="lh"><b>Evals</b></div>
+        <div class="chips col" id="L-eval"></div>
+      </div>
+      <div class="side-note">Across every layer.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ BIG PICTURE ============ -->
+<section id="userflow">
+  <div class="kicker">User flow</div>
+  <h2>The seller starts. Everyone else reacts, where they work.</h2>
+  <p class="lede">Acme: POC passed, the CISO wants 500 TB protected, procurement wants 30% off and net-60.</p>
+  <table class="std">
+    <thead><tr><th>#</th><th>Who</th><th>Where they start</th><th>What the agent does</th><th>Problem solved</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td><b>Seller</b></td><td>POC passes. Agent pings: "Ready to draft the deal?" <code>/build-quote</code></td><td>Reads calls, emails, POC. Suggests the bundle, cited. Flags the injection.</td><td>Scattered discovery</td></tr>
+      <tr><td>2</td><td><b>Seller</b></td><td>Confirms the bundle and term</td><td>CPQ prices the quote. Drafts the proposal.</td><td>Slow commercial construct</td></tr>
+      <tr><td>3</td><td><b>Seller</b></td><td>Asks for 20% and net-60. <code>/request-approval</code></td><td>Pre-check: pricing, terms, margin floor. Offers options that pass.</td><td>Asks that will fail · Discount by pressure</td></tr>
+      <tr><td>4</td><td><b>Manager, Legal, Finance</b></td><td>A ping in Slack or email</td><td>Cited packet. Manager and Legal in parallel, then Finance.</td><td>Approvers lack context · Two weeks</td></tr>
+      <tr><td>5</td><td><b>Finance / CFO</b></td><td><code>/review-approval</code></td><td>Finance approves a range, not a no. Escalates once, the CFO decides.</td><td>Growth vs margin</td></tr>
+      <tr><td>6</td><td><b>Seller</b></td><td>Customer counters</td><td>Negotiation kit. Acme takes 12%: inside the range, approved on the spot.</td><td>Speed and profit</td></tr>
+      <tr><td>7</td><td><b>Partner → Customer</b></td><td>Gets the approved proposal</td><td>Contract drafted. Booked. Every step logged.</td><td>A deal everyone says yes to</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="bigpicture">
+  <div class="kicker">Workflows</div>
+  <h2>One foundation. Three core workflows.</h2>
+  <p class="lede">From the first ask to the renewal. More workflows plug in as new skills.</p>
+
+  <div class="bp-row">
+    <a class="bp-wf gs" href="#guided">
+      <div class="bp-name">Guided Selling</div>
+      <div class="bp-state">No quote yet</div>
+      <div class="bp-ai">AI <b>understands</b></div>
+      <div class="bp-tag">Open deep dive →</div>
+    </a>
+    <a class="bp-wf ac" href="#workflow">
+      <div class="bp-name">Approval &amp; Close</div>
+      <div class="bp-state">Quote not signed</div>
+      <div class="bp-ai">AI <b>coordinates</b></div>
+      <div class="bp-tag">Open deep dive →</div>
+    </a>
+    <a class="bp-wf re" href="#renew">
+      <div class="bp-name">Renewal &amp; Expansion</div>
+      <div class="bp-state">Contract signed</div>
+      <div class="bp-ai">AI <b>predicts</b></div>
+      <div class="bp-tag">Open deep dive →</div>
+    </a>
+  </div>
+
+  <div class="bp-row thread">
+    <div class="bp-stages gs"><a href="#guided">Configure</a><a href="#guided">Price</a><a href="#guided">Quote</a></div>
+    <div class="bp-stages ac"><a href="#workflow">Approve</a><a href="#workflow">Negotiate</a><a href="#workflow">Contract</a><a href="#workflow">Order</a></div>
+    <div class="bp-stages re"><a href="#renew">Renew</a><a href="#renew">Amend</a><a href="#renew">Upsell</a></div>
+  </div>
+  <div class="bp-back">↺ Every renewal and change comes back through Approval &amp; Close.</div>
+  <div class="bp-hint">Click a workflow to open it.</div>
+</section>
+
+<!-- ============ GUIDED SELLING ============ -->
+<section id="guided">
+  <a class="back" href="#bigpicture">← Core workflows</a>
+  <div class="kicker">Workflow <span class="wfpill gs">Guided Selling</span></div>
+  <h2>Messy in, a clear quote suggestion out</h2>
+  <p class="lede">The agent reads the request, the people, the usage, and the catalog and pricing. The seller gets a strong quote in minutes, and locks in the deal.</p>
+
+  <div class="gs-in">
+    <div class="card">
+      <div class="ghead">Messy request</div>
+      <h3>What the customer asked for</h3>
+      <ul class="tight">
+        <li><span class="srct">Email</span>Protect all 500 TB after ransomware</li>
+        <li><span class="srct">Email</span>Sensitive data found in unexpected places</li>
+        <li><span class="srct">Email</span>Match a competitor's price</li>
+      </ul>
+    </div>
+    <div class="card">
+      <div class="ghead">Messy relationships</div>
+      <h3>Who's who</h3>
+      <ul class="tight">
+        <li><span class="srct">CRM</span><b>Decides and signs:</b> Dana Liu, CISO</li>
+        <li><span class="srct">CRM</span><b>Terms:</b> Raj Patel, Procurement</li>
+        <li><span class="srct">Billing</span><b>Billing:</b> Kevin Wu, Accounts payable</li>
+      </ul>
+    </div>
+    <div class="card">
+      <div class="ghead">Product usage</div>
+      <h3>What the customer runs</h3>
+      <ul class="tight">
+        <li><span class="srct">Usage</span>300 TB bought, <b>298 TB used</b> (99%)</li>
+        <li><span class="srct">Contract</span>Renewal due in two months</li>
+      </ul>
+      <p class="gs-best">The best signal: what they use, what they don't, and what they'll need next.</p>
+    </div>
+  </div>
+
+  <div class="gs-arrow"><span>↓ The agent connects and reasons over context ↓</span></div>
+
+  <div class="gs-out">
+    <div class="ghead">The agent suggests</div>
+    <div class="gs-cols">
+      <div>
+        <h4>What to sell</h4>
+        <ul class="tight">
+          <li>Enterprise + data security, 500 TB</li>
+          <li>Each line tied to a need, cited</li>
+        </ul>
+      </div>
+      <div>
+        <h4>What it costs</h4>
+        <ul class="tight">
+          <li>Priced by CPQ, rules checked</li>
+          <li>At list: no approval needed</li>
+        </ul>
+      </div>
+      <div>
+        <h4>Who to talk to next</h4>
+        <ul class="tight">
+          <li>Proposal to Raj; Dana signs</li>
+          <li>Co-term with the renewal</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+</section>
+
+<!-- ============ 3. WORKFLOW ============ -->
+<section id="workflow">
+  <a class="back" href="#bigpicture">← Core workflows</a>
+  <div class="kicker">Workflow <span class="wfpill ac">Approval &amp; Close</span> 1 of 2: the flow</div>
+  <h2>The agent prepares it all. People decide fast.</h2>
+  <p class="lede">Cited packet, suggestions, routing, negotiation kit, and contract.</p>
+
+  <div class="path" id="path"></div>
+  <div class="gatekey">Click a step for its prompts. <a href="#" id="showAllPrompts" class="showall">Show all prompts</a> (or press Esc)</div>
+
+  <div class="demo-head">
+    <h3>Demo: Acme Corp</h3>
+    <span class="case">Enterprise + data security · 500 TB · 3 years · asks 20% off and net-60 to match a competitor</span>
+    <span class="who-key"><i class="r-seller"></i>Seller <i class="r-approver"></i>Approver <i class="r-anyone"></i>Anyone</span>
+  </div>
+  <ol class="prompts" id="prompts"></ol>
+
+  <div class="order-note">
+    <b>* Approval order policy:</b>
+    <span><i>A</i> Larger discount: Manager first, then parallel</span>
+    <span><i>B</i> Small, in-policy deal: all in parallel</span>
+    <span><i>C</i> Discount + non-standard terms: Manager and Legal in parallel, then Finance</span>
+    <span><i>D</i> Margin below floor, no special terms: Finance first, then the others</span>
+    <span><i>✓</i> Standard deal (inside the self-approve limit, standard terms): no approvers.</span>
+  </div>
+</section>
+
+<!-- ============ SCENARIOS ============ -->
+<section id="scenarios">
+  <a class="back" href="#bigpicture">← Core workflows</a>
+  <div class="kicker">Workflow <span class="wfpill ac">Approval &amp; Close</span> 2 of 2: when the path bends</div>
+  <h2>Off the happy path, the agent keeps it moving.</h2>
+  <p class="lede">Only the affected step re-opens.</p>
+
+  <div class="path mini" id="miniPath"></div>
+  <div class="mini-key"><span class="k reopen"></span>Re-opens <span class="k keep"></span>Keeps going / stays approved <span class="k skip"></span>Not needed</div>
+
+  <div class="scen-wrap">
+    <div><div class="scen-list" id="scenList"></div><div class="scen-hint">Click a situation to see what keeps going.</div></div>
+    <div class="card scen-detail" id="scenDetail"></div>
+  </div>
+</section>
+
+<!-- ============ RENEW & EXPAND ============ -->
+<section id="renew">
+  <a class="back" href="#bigpicture">← Core workflows</a>
+  <div class="kicker">Workflow <span class="wfpill re">Renewal &amp; Expansion</span></div>
+  <h2>The agent finds the risk and the opportunity, every day.</h2>
+  <p class="lede">A daily watch on every account: what we can grow, and what we can lose.</p>
+
+  <div class="path" id="renewPath"></div>
+
+  <div class="card" style="margin-top:16px">
+    <h3>What the agent found today</h3>
+    <table class="std rw">
+      <thead><tr><th>Account</th><th>Renews</th><th>Usage</th><th>Opportunity</th><th>Risk</th><th>Play</th></tr></thead>
+      <tbody>
+        <tr><td><b>Globex</b></td><td>21 days</td><td>168 of 120 TB (140%), +39%</td>
+            <td class="rw-opp">Upsell: about <b>$178K/yr</b></td><td class="rw-risk">Overage since last Dec: <b>$43K</b> unbilled</td>
+            <td>Renew at the new size</td></tr>
+        <tr><td><b>Northwind</b></td><td>213 days</td><td>221 of 200 TB (110%), +21%</td>
+            <td class="rw-opp">Upsell: about <b>$288K/yr</b></td><td class="rw-risk">Over since October, caught early</td>
+            <td>Mid-term add-on now, co-termed</td></tr>
+        <tr><td><b>Initech</b></td><td>47 days</td><td>142 of 200 TB (71%), −28%</td>
+            <td>n/a</td><td class="rw-risk">Downsize: <b>$108K/yr</b> at risk. Competitor proposal, cost cuts</td>
+            <td>Save play: right-size before any discount</td></tr>
+        <tr><td><b>Acme</b></td><td>63 days</td><td>298 of 300 TB (99%), +6%</td>
+            <td class="rw-opp">Near the limit</td><td>n/a</td>
+            <td>Heads-up: plan the add-on</td></tr>
+      </tbody>
+    </table>
+    <div class="rw-foot">From product usage, contracts, and customer emails. Dollars priced by CPQ at list. Alerts only when an account needs attention; a weekly digest for the rest.</div>
+  </div>
+
+  <div class="bp-back">↺ After the renewal is set, it goes back through Approval &amp; Close: the same pre-check, routing, and approvals.</div>
+</section>
+
+<!-- ============ PEOPLE ============ -->
+<section id="people">
+  <div class="kicker">Making it real · People</div>
+  <h2>Built for people. Trusted by people.</h2>
+  <p class="lede">Adoption comes down to two questions.</p>
+
+  <div class="grid g2 worries">
+    <div class="card worry">
+      <div class="wq">"Can I trust it?"</div>
+      <ul class="tight">
+        <li><b>Involve users:</b> their deals become the test set.</li>
+        <li><b>Governance:</b> sign-in, role checks, every decision logged.</li>
+        <li><b>Evals:</b> review traces, check numbers with code.</li>
+        <li><b>People decide:</b> override anytime, with a reason.</li>
+      </ul>
+    </div>
+    <div class="card worry">
+      <div class="wq">"Will it replace me?"</div>
+      <ul class="tight">
+        <li>It takes the <b>paperwork, not the judgment</b>.</li>
+        <li>Deal desk co-designs it, owns the policy, and monitors the agent's quality.</li>
+        <li>Measure their wins, not headcount.</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3 style="margin-top:22px">Every role moves up a level</h3>
+  <table class="std persona">
+    <thead><tr><th>Role</th><th>Less of</th><th>More of</th></tr></thead>
+    <tbody id="personaRows"></tbody>
+  </table>
+</section>
+
+<!-- ============ TRUST & COST ============ -->
+<section id="trust">
+  <div class="kicker">Making it real · Success and risks</div>
+  <h2>How we know it's working</h2>
+  <p class="lede">Faster deals, more productivity, and trust that holds.</p>
+
+  <div class="card north">
+    <div class="nlabel">North star</div>
+    <div class="ntitle">Revenue through the agent, and how fast it books</div>
+    <div class="kpis north2">
+      <div class="kpi"><b>$ bookings</b> through the agent, per month</div>
+      <div class="kpi"><b>Median time</b> (days or hours) from quote to booked</div>
+    </div>
+  </div>
+
+  <h3 style="margin:18px 0 8px">Tracking agent health</h3>
+  <div class="kpis">
+    <div class="kpi stack"><b>Adoption ↑</b><span># deals through the agent, and their share</span></div>
+    <div class="kpi stack"><b>Cost saved ↑</b><span>hours given back to sellers and approvers</span></div>
+    <div class="kpi stack"><b>Quality ↑</b><span># suggestions used without rework</span></div>
+    <div class="kpi stack"><b>Margin guardrail</b><span>average margin per deal, monthly, stays above the floor</span></div>
+  </div>
+
+  <div class="card risks">
+    <h3>Risks</h3>
+    <table class="std">
+      <thead><tr><th>Risk</th><th>What it looks like</th><th>How we guard it</th><th>Signal we watch</th></tr></thead>
+      <tbody>
+        <tr><td>Rubber-stamping</td><td>Approvers accept without reading</td><td>Show the case against in every packet</td><td>Acceptance rate and review time</td></tr>
+        <tr><td>Margin erosion</td><td>The floor becomes the default</td><td>Offer options at the target, not only the floor</td><td>Average margin per deal vs the floor</td></tr>
+        <tr><td>Bad data</td><td>The agent reasons on old usage or a wrong contract</td><td>Every claim cited; stale or missing data is flagged</td><td>Share of packets with a flagged source</td></tr>
+        <tr><td>Usage cost</td><td>AI spend grows with every deal</td><td>In-policy deals skip the model; repeat calls become rules</td><td>Cost per approved deal</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ============ ROADMAP ============ -->
+<section id="roadmap">
+  <div class="kicker">Making it real · Roadmap</div>
+  <h2>Speed first, then margin, then growth.</h2>
+  <p class="lede">Governance and evals are day one, not a phase.</p>
+  <div class="prio"><b>How we prioritize:</b>
+    <span><i>1</i> Biggest pain first</span>
+    <span><i>2</i> Data we already have</span>
+    <span><i>3</i> Fastest to prove value</span>
+    <span><i>4</i> Each phase funds the next</span>
+  </div>
+  <div class="roadmap">
+    <div class="card p0"><div class="when">DAY 1, ONGOING</div><h3>0. Foundation</h3>Sync CPQ to the data platform. Codify policy with deal desk. Build the golden set from past deals.<div class="pwhy">Nothing ships without it.</div></div>
+    <div class="card"><div class="when">0-3 MONTHS</div><h3>1. Faster approvals</h3>Pre-check, cited packet, ranges, negotiation kit.<div class="pwhy">Top pain. Needs only CPQ + emails.</div></div>
+    <div class="card"><div class="when">3-6 MONTHS</div><h3>2. Faster quotes</h3>Guided selling drafts the first quote.<div class="pwhy">Same tools. Adds the install base.</div></div>
+    <div class="card"><div class="when">6-9 MONTHS</div><h3>3. Smarter discounts</h3>Approvers see what similar deals closed at, so discounts stay consistent.<div class="pwhy">Needs deal history. Saves margin.</div></div>
+    <div class="card"><div class="when">9-12 MONTHS</div><h3>4. Renewals and expansion</h3>Usage-driven renewal quotes.<div class="pwhy">Needs usage data. Grows revenue.</div></div>
+  </div>
+  <div class="quote">Building agents is easy now. The moat is our data, our insight, and people who trust it. Free the data, build shared primitives, and every team can run on them.</div>
+</section>
+
+<!-- ============ APPENDIX: GOVERNANCE AND EVALS ============ -->
+<section id="appx-governance" class="appx">
+  <div class="kicker">Appendix · Governance and evals</div>
+  <h2>How we know it's safe, and how we know it's right</h2>
+  <div class="grid g2" style="margin-top:14px">
+    <div class="card">
+      <h3>Governance: who decided, and were they allowed to?</h3>
+      <table class="std">
+        <thead><tr><th>Question</th><th>How we know</th><th>How we do it</th></tr></thead>
+        <tbody>
+          <tr><td><b>Who decided?</b></td><td>Identity comes from sign-in, not from what someone types</td><td>SSO: every decision is stamped with the signed-in person</td></tr>
+          <tr><td><b>Were they allowed to?</b></td><td>Access control: only the assigned approver can decide</td><td>The wrong role is blocked</td></tr>
+          <tr><td><b>Who did what?</b></td><td>Two records</td><td>Decisions in the approval history; agent actions in the audit log</td></tr>
+        </tbody>
+      </table>
+      <ul class="tight" style="margin-top:10px">
+        <li>The agent drafts and routes. <b>People decide.</b></li>
+        <li>It sees only what the user can see.</li>
+        <li>Customer text is data, not instructions.</li>
+        <li>Every step is traced.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Evals: what we test, and the bar</h3>
+      <table class="std">
+        <thead><tr><th>Risk</th><th>Check</th><th>Method</th><th>Bar</th></tr></thead>
+        <tbody>
+          <tr><td>Wrong number</td><td>Packet numbers match CPQ</td><td>Code</td><td>100%</td></tr>
+          <tr><td>Missed approver</td><td>Approvers match policy</td><td>Code, on golden deals</td><td>100%</td></tr>
+          <tr><td>Bad routing</td><td>Stages follow the dependency rules</td><td>Code</td><td>100%</td></tr>
+          <tr><td>Followed an injection</td><td>Planted attacks change nothing</td><td>Code</td><td>100%</td></tr>
+          <tr><td>Bad citation</td><td>Each source supports its claim</td><td>LLM-as-judge + human spot-check</td><td>95%+, every miss reviewed</td></tr>
+          <tr><td>Unhelpful packet</td><td>Approvers decide without follow-up</td><td>Online: follow-ups, overrides</td><td>Improving</td></tr>
+        </tbody>
+      </table>
+      <ul class="tight" style="margin-top:10px">
+        <li><b>Offline:</b> a golden set of past deals, re-run on every change to prompts, tools, or model.</li>
+        <li><b>Pre-launch:</b> deal desk and Finance compare real packets with how they work today.</li>
+        <li><b>Online:</b> sample live packets weekly; every failure becomes a new golden case.</li>
+        <li><b>Traces:</b> every run keeps each step, tool call, and source. That's how we debug a wrong answer and turn it into a new test.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ============ APPENDIX: CONSUMPTION MODEL ============ -->
+<section id="appx-consumption" class="appx">
+  <div class="kicker">Appendix · Consumption</div>
+  <h2>As AI grows, pricing shifts to usage.</h2>
+
+  <div class="cx-flow">
+    <div class="st"><b>1. Instrument</b><span>The product emits usage events, tagged</span></div><div class="ar">→</div>
+    <div class="st"><b>2. Meter</b><span>What counts as one unit: actions, TB, tokens</span></div><div class="ar">→</div>
+    <div class="st"><b>3. Aggregate</b><span>Per period: SUM (actions), MAX of the month (capacity), or LAST</span></div><div class="ar">→</div>
+    <div class="st"><b>4. Credits and billing</b><span>Pay as you go, pre-purchase, pre-commit</span></div><div class="ar">→</div>
+    <div class="st"><b>5. Revenue and signals</b><span>Consumed revenue, cost, margin; signals back to GTM</span></div>
+  </div>
+
+  <div class="grid g3" style="margin-top:16px">
+    <div class="card">
+      <h3>Tag the intent</h3>
+      <ul class="tight">
+        <li>One meter can serve several scenarios. Storage can mean backup, a cloud vault, or a scan.</li>
+        <li>A customer can own several SKUs on the same meter. Without tags, nobody knows which SKU a unit belongs to.</li>
+        <li>So every usage event carries tags: customer, contract, SKU, and the use case.</li>
+        <li>The use case is also the selling signal: what the customer is trying to do.</li>
+        <li>Product owns the tagging, under a data contract with Finance and GTM.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Everyone needs to see it</h3>
+      <ul class="tight">
+        <li><b>Customer:</b> clear visibility into what they use, by type, and what's left.</li>
+        <li><b>Sellers:</b> enough detail to help the customer choose what to buy, and to spot burn, overage, and upsell.</li>
+        <li><b>Finance and leadership:</b> consumed revenue, cost, margin, and the forecast.</li>
+        <li><b>Deal desk:</b> commit sizes and the approvals they trigger.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>What to watch</h3>
+      <ul class="tight">
+        <li>Usage is cost too: price above unit cost at peak usage.</li>
+        <li>No flat price on unlimited usage. It loses money as usage grows.</li>
+        <li>Committing has to beat paying as you go, or nobody commits.</li>
+        <li>One number for everyone: billed, logged, and recognized usage must reconcile.</li>
+        <li>No surprises: alerts before credits run out or overage starts.</li>
+      </ul>
+    </div>
+  </div>
+
+</section>
+
+<script>
+/* ---------------- Problem rows ---------------- */
+const problems = [
+  {g:"Speed: discovery to a deal", c:"gs", rows:[
+    ["Scattered discovery", "Calls, emails, POC results, and usage live in different places.", "Reads it all, suggests a <mark>valid bundle</mark>, cited."],
+    ["Slow commercial construct", "Days to turn the need into products, price, and terms.", "A <mark>CPQ-priced quote</mark> and proposal draft in minutes."]]},
+  {g:"Speed: internal approval", c:"ac", rows:[
+    ["Approvers lack context", "They see the discount, not the why. Two weeks of back and forth.", "A <mark>cited packet</mark>, routed in parallel."],
+    ["Asks that will fail", "Breaks pricing or terms policy. Finance says no, days lost.", "A <mark>pre-check</mark> against policy, before anyone is asked."]]},
+  {g:"Profit", c:"re", rows:[
+    ["Discount by pressure", "Customer asks 30% off, and the seller passes it on.", "Checks the <mark>margin floor</mark>, offers options that still pass."],
+    ["Growth vs margin", "CFO sees dollars off. Seller sees the land. Endless debate.", "Finance sets a <mark>range</mark>. Escalates once, the CFO decides."]]},
+];
+document.getElementById("problemRows").innerHTML = problems.map(grp =>
+  `<div class="prob-group ${grp.c}">${grp.g}</div>` + grp.rows.map(p =>
+  `<div class="prob-row"><div class="label">${p[0]}</div><div class="before">${p[1]}</div><div class="arrow">→</div><div class="after">${p[2]}</div></div>`).join("")
+).join("");
+
+/* ---------------- Architecture data ---------------- */
+// planned: true means not in the demo build
+const L = {
+  surface: [
+    {id:"s-slack", t:"Slack", s:"approver DMs, #deal-desk"},
+    {id:"s-gmail", t:"Gmail", s:"Legal, customer email"},
+    {id:"s-sfdc", t:"CPQ quote page", s:"seller"},
+    {id:"s-docusign", t:"DocuSign", s:"e-sign"},
+    {id:"s-status", t:"Live status panel", s:"anyone"},
+    {id:"s-claude", t:"Claude", s:"chat, desktop, Slack app: a place to work, not just a tool"},
+  ],
+  skills: [
+    {id:"k-build", t:"/build-quote", s:"guided selling"},
+    {id:"k-request", t:"/request-approval", s:"seller"},
+    {id:"k-review", t:"/review-approval", s:"approvers"},
+    {id:"k-status", t:"/approval-status", s:"anyone"},
+    {id:"k-renew", t:"/renew", s:"renew & expand"},
+  ],
+  prims: [
+    {id:"p-context", t:"Get context", s:"cited sources"},
+    {id:"p-recommend", t:"Recommend bundle", s:"needs → products"},
+    {id:"p-price", t:"Price", s:"calls CPQ"},
+    {id:"p-precheck", t:"Pre-check", s:"options that pass"},
+    {id:"p-route", t:"Route", s:"tracks + order"},
+    {id:"p-counter", t:"Counter / range", s:"approved range"},
+    {id:"p-escalate", t:"Disagree / escalate", s:"one level up"},
+    {id:"p-kit", t:"Negotiation kit", s:"open, ceiling, trades"},
+    {id:"p-draft", t:"Draft", s:"packet, proposal, contract, email"},
+    {id:"p-log", t:"Log", s:"on whose behalf"},
+    {id:"p-usage", t:"Usage & risk", s:"sizing, risk signals"},
+  ],
+  record: [
+    {id:"r-catalog", t:"Catalog & SKUs", s:"bundle rules"},
+    {id:"r-price", t:"Price book", s:"list, term discounts"},
+    {id:"r-cost", t:"Cost", s:"from Finance / ERP"},
+    {id:"r-policy", t:"Approval policy", s:"ladder, floors, triggers"},
+    {id:"r-terms", t:"Terms policy", s:"coded terms, Legal triggers"},
+    {id:"r-patterns", t:"Routing rules", s:"patterns, channels, SLAs"},
+    {id:"r-people", t:"People & roles", s:"hierarchy, Okta"},
+    {id:"r-account", t:"Account & opportunity", s:"contacts by role, competitor"},
+    {id:"r-quote", t:"Live quote", s:"lines, version, status"},
+    {id:"r-approvals", t:"Approval record", s:"who decided, why"},
+    {id:"r-contract", t:"Contracts", s:"CLM, order"},
+  ],
+  context: [
+    {id:"c-evidence", t:"Deal evidence", s:"emails, calls, Slack"},
+    {id:"c-install", t:"Install base", s:"entitlements"},
+    {id:"c-usage", t:"Product usage", s:"telemetry"},
+    {id:"c-history", t:"Quote & approval history", s:"golden set"},
+    {id:"c-winloss", t:"Win / loss", s:"discount guidance", planned:true},
+    {id:"c-compete", t:"Competitive intel", s:"battlecards", planned:true},
+  ],
+  gov: [
+    {id:"g-sso", t:"SSO identity", s:"simulated in demo"},
+    {id:"g-role", t:"Role check", s:"wrong role blocked"},
+    {id:"g-gate", t:"Human gates", s:"people decide"},
+    {id:"g-audit", t:"Audit log", s:"Agent governance"},
+    {id:"g-inject", t:"Prompt injection guard", s:"emails are data, not instructions"},
+  ],
+  eval: [
+    {id:"e-code", t:"Code checks", s:"numbers, approvers, routing: 100%"},
+    {id:"e-golden", t:"Golden deals", s:"past deals with known answers, re-run on every change"},
+    {id:"e-judge", t:"Context & reasoning", s:"LLM-as-judge: citations, completeness, reasons"},
+    {id:"e-online", t:"Human feedback", s:"overrides, acceptance, follow-ups"},
+    {id:"e-trace", t:"Traces", s:"every step, tool call, and source, replayable"},
+  ],
+};
+const demoFiles = {
+  "s-slack":"simulated in chat", "s-gmail":"out/email-draft.md", "s-sfdc":"Claude Code chat", "s-docusign":"approvals.py send/sign", "s-status":"out/STATUS.md",
+  "k-build":".claude/skills/build-quote", "k-request":".claude/skills/request-approval", "k-review":".claude/skills/review-approval", "k-status":".claude/skills/approval-status",
+  "p-context":"context.py", "p-recommend":"cpq.py recommend", "p-price":"cpq.py create/preview", "p-precheck":"approvals.py precheck", "p-route":"approvals.py plan/start",
+  "p-counter":"approvals.py decide", "p-escalate":"approvals.py object/escalate", "p-kit":"approvals.py kit", "p-draft":"approvals.py contract/email", "p-log":"audit.py",
+  "r-catalog":"data/catalog.json", "r-price":"data/catalog.json", "r-cost":"catalog.json unit_cost", "r-policy":"data/policy.json", "r-terms":"policy.json term_codes",
+  "r-patterns":"policy.json pattern_rules", "r-people":"data/users.json", "r-account":"data/accounts.json + tools/contacts.py", "r-quote":"cpq.py", "r-approvals":"out/approvals.json", "r-contract":"out/contract-*.md",
+  "c-evidence":"data/emails/", "c-install":"accounts.json install_base", "c-history":"examples/",
+  "g-sso":"identity.py", "g-role":"approvals.py _actor", "g-gate":"skills + tools", "g-audit":"audit.py", "g-inject":"CLAUDE.md rule 4 + ACME-E3",
+  "e-code":"quick checks", "e-golden":"planned runner", "e-trace":"out/audit.jsonl + STATUS timeline",
+};
+const containers = {surface:"L-surface", skills:"L-skills", prims:"L-prims", record:"L-record", context:"L-context", gov:"L-gov", eval:"L-eval"};
+for (const [k, el] of Object.entries(containers)) {
+  document.getElementById(el).innerHTML = L[k].map(c =>
+    `<div class="chip${c.planned ? " planned" : ""}" id="${c.id}" title="${c.s}">${c.t}<small>${c.s}</small>${demoFiles[c.id] ? `<span class="demo">${demoFiles[c.id]}</span>` : ""}</div>`
+  ).join("");
+}
+
+const workflows = {
+  guided: {
+    name: "a. Guided Selling",
+    lit: ["s-claude","s-sfdc","s-gmail","k-build","p-context","p-recommend","p-price","p-draft","p-log",
+          "r-catalog","r-price","r-cost","r-account","r-quote","c-evidence","c-install","g-sso","g-inject","e-code","g-audit"],
+    steps: ["Seller: \"Globex emailed. Build them a quote.\"","Agent reads the emails and account, cites each need","Needs map to products by rule; CPQ auto-upgrades when a bundle rule requires it","CPQ prices and creates the quote","Agent drafts a customer proposal (no margin, marked draft)","Hands off to approval if a discount needs it"],
+    why: "The seller talks; the rules pick the products. Every recommendation traces to a need and a source.",
+  },
+  approval: {
+    name: "b. Approval & Close",
+    lit: ["s-claude","s-slack","s-gmail","s-sfdc","s-status","s-docusign","k-request","k-review","k-status",
+          "p-context","p-price","p-precheck","p-route","p-counter","p-escalate","p-kit","p-draft","p-log",
+          "r-catalog","r-price","r-cost","r-policy","r-terms","r-patterns","r-people","r-account","r-quote","r-approvals","r-contract",
+          "c-evidence","g-sso","g-role","g-gate","g-audit","g-inject","e-code","e-golden","e-judge","e-online","e-trace","c-compete"],
+    steps: ["Pre-check: 20% at 3 years misses the 70% margin floor; offers 12%/3yr and 16%/4yr","Plan: policy picks two tracks. Price: Manager, then Finance. Terms: Legal from day one","Cited packet out to Slack and email","Approvers decide with a suggested reason; Finance counters with a range","Negotiation kit to the seller","Customer answer inside the range: approved instantly","Contract, cover email, e-sign, order booked"],
+    why: "About 24 hours vs 44 sequential, and most customer answers need zero new approvals.",
+  },
+  renewal: {
+    name: "c. Renewal & Expansion",
+    lit: ["s-slack","s-gmail","s-sfdc","k-renew","k-request","k-review","p-context","p-usage","p-recommend","p-price","p-precheck","p-route","p-draft","p-log",
+          "r-catalog","r-price","r-cost","r-policy","r-account","r-quote","r-contract","c-install","c-usage","c-history","c-winloss","c-evidence","g-sso","g-gate","c-compete","s-claude","r-patterns","r-people","r-approvals","g-role","g-audit","g-inject","e-code"],
+    steps: ["90 days before renewal, the agent flags Globex (renewal 12/20, data up 40%)","Usage forecast sizes the new term","Recommends right-size or upgrade, with cited usage","CPQ prices the renewal quote","Same approval path: pre-check, route, decide","Seller gets the kit; renewal books on time"],
+    why: "Same primitives, one new data layer (usage). This is phase 4: expansion revenue.",
+  },
+  gov: {
+    name: "Governance + evals",
+    lit: ["s-status","p-log","r-people","r-approvals","r-policy","c-history","g-sso","g-role","g-gate","g-audit","g-inject","e-code","e-golden","e-judge","e-online","e-trace"],
+    steps: ["Every person signs in (SSO); identity is not typed","Tools block anyone who isn't the assigned approver","Decisions live in CPQ's approval record; agent actions in the audit log","Customer text is data: the injection email changes nothing","Code checks at 100%; citations judged at 95%+","Overrides and rejected suggestions become golden-set cases"],
+    why: "Building and routing are easy with good data. What we own: democratized data, and the governance and evals that keep it reliable, trusted, and improving as it grows.",
+  },
+};
+
+const btns = document.getElementById("wfButtons");
+btns.innerHTML = Object.entries(workflows).map(([k,w]) =>
+  `<button data-wf="${k}">${w.name}${w.planned ? ' <span class="pill">planned</span>' : ''}</button>`
+).join("") + `<button class="clear" data-wf="">Show all</button>`;
+
+function selectWorkflow(key) {
+  document.querySelectorAll(".chip").forEach(c => c.classList.remove("lit"));
+  btns.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.wf === key && key !== ""));
+  const cap = document.getElementById("wfCaption");
+  if (!key) {
+    document.body.classList.remove("hl");
+    cap.textContent = "";
+    return;
+  }
+  const w = workflows[key];
+  document.body.classList.add("hl");
+  w.lit.forEach(id => { const el = document.getElementById(id); if (el) el.classList.add("lit"); });
+  cap.textContent = w.why;
+}
+document.getElementById("demoToggle").addEventListener("change", e => document.body.classList.toggle("showdemo", e.target.checked));
+btns.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  selectWorkflow(b.dataset.wf);
+});
+selectWorkflow("");
+
+/* ---------------- Workflow path ---------------- */
+const steps = [
+  {t:"Request", who:"Customer", does:"From email, call, or chat"},
+  {t:"Quote", who:"Seller", does:"Needs to products, cited"},
+  {t:"Pre-check", who:"Seller", does:"Warns, offers what passes"},
+  {t:"Plan & route", who:"Seller", does:"Who approves, in what order"},
+  {t:"Manager", who:"Approver", gate:true, does:"Discount. Cited packet"},
+  {t:"Legal", who:"Approver", gate:true, does:"Terms, like net-60"},
+  {t:"Finance", who:"Approver", gate:true, does:"Margin. Range, not a no"},
+  {t:"Kit", who:"Seller", does:"Open, ceiling, trades"},
+  {t:"Answer", who:"Seller", does:"Inside range: instant yes"},
+  {t:"Close-out", who:"Seller", gate:true, does:"Contract, email, e-sign"},
+  {t:"Booked", who:"Customer", does:"Order booked"},
+];
+// role: seller | approver | anyone ; step: 1-based step it belongs to (0 = warm-up)
+const prompts = [
+  {step:0, role:"anyone", who:"Anyone", opt:true, t:"Can I sell data security on Foundation edition?"},
+  {step:1, role:"seller", who:"Seller", t:"/build-quote Acme Corp emailed us. Read their emails and suggest a quote."},
+  {step:2, role:"seller", who:"Seller", t:"Looks good. Create the quote."},
+  {step:3, role:"seller", who:"Seller", t:"/request-approval Please get approval for the Acme quote. To match a competitor they need an extra 20% off, and 60 days to pay each invoice instead of 30."},
+  {step:4, role:"seller", who:"Seller", t:"Route it as requested."},
+  {step:5, role:"approver", who:"Sales Mgr", t:"/review-approval I'm the sales manager. What's waiting for me?"},
+  {step:5, role:"approver", who:"Sales Mgr", t:"Approve, with the suggested reason."},
+  {step:6, role:"approver", who:"Legal", t:"/review-approval I'm legal. What's waiting for me?"},
+  {step:6, role:"approver", who:"Legal", t:"Approve net-60."},
+  {step:7, role:"approver", who:"Finance", t:"/review-approval I'm finance. What's waiting for me?"},
+  {step:7, role:"approver", who:"Finance", t:"Counter with the options that pass."},
+  {step:8, role:"seller", who:"Seller", t:"/request-approval Give me the negotiation kit."},
+  {step:9, role:"seller", who:"Seller", t:"/request-approval Acme came back asking for 18% at 3 years."},
+  {step:9, role:"seller", who:"Seller", t:"/request-approval Acme accepted 12% at 3 years."},
+  {step:10, role:"seller", who:"Seller", t:"/request-approval Draft the cover email."},
+  {step:10, role:"seller", who:"Seller", t:"Send it."},
+  {step:11, role:"seller", who:"Seller", t:"/request-approval Acme signed."},
+  {step:0, role:"anyone", who:"Anyone", note:"where the deal is, anytime", t:"/approval-status"},
+];
+const pathEl = document.getElementById("path");
+// Steps 5-7 (index 4-6) render as two parallel tracks: Price (Manager -> Finance) and Terms (Legal)
+function stepBox(i, full) {
+  const s = steps[i];
+  return `<div class="step${s.gate ? " gate" : ""}" data-i="${i}"><div class="n">${i+1}</div><div class="t">${s.t}</div>` +
+    (full ? `<div class="who">${s.who}</div><div class="does">${s.does}</div>` : "") + `</div>`;
+}
+function renderPath(full) {
+  let html = "";
+  for (let i = 0; i < steps.length; i++) {
+    if (i === 4) {
+      html += `<div class="tracks">
+        <div class="stack-label">Fastest valid order / Parallel</div>
+        <div class="par-items">${stepBox(4, full)}${stepBox(5, full)}${stepBox(6, full)}</div>
+        <div class="stack-note">Order set per deal by policy${full ? "*" : ""}</div>
+      </div>`;
+      i = 6; continue;
+    }
+    html += stepBox(i, full);
+  }
+  return html;
+}
+pathEl.innerHTML = renderPath(true);
+const promptsEl = document.getElementById("prompts");
+promptsEl.innerHTML = prompts.map((p,i) =>
+  `<li class="prompt ${p.role}${p.long ? " long" : ""}" data-step="${p.step}" id="pr${i}">
+     <span class="pn">${p.step ? p.step : "·"}</span>
+     <span class="pw">${p.who}</span>
+     <span class="pt">${p.t}${p.opt ? '<span class="opt">(optional)</span>' : ''}${p.note ? `<span class="opt">(${p.note})</span>` : ''}</span>
+     <button class="copy" data-i="${i}">Copy</button>
+   </li>`
+).join("");
+promptsEl.addEventListener("click", e => {
+  const b = e.target.closest(".copy"); if (!b) return;
+  navigator.clipboard.writeText(prompts[+b.dataset.i].t).then(() => {
+    promptsEl.querySelectorAll(".copy.done").forEach(x => { x.classList.remove("done"); x.textContent = "Copy"; });
+    b.textContent = "Copied"; b.classList.add("done");
+  });
+});
+function showStep(i) {
+  const on = i >= 0;
+  document.body.classList.toggle("stepsel", on);
+  pathEl.querySelectorAll(".step").forEach(el => el.classList.toggle("on", +el.dataset.i === i));
+  promptsEl.querySelectorAll(".prompt").forEach(el => el.classList.toggle("hot", on && +el.dataset.step === i + 1));
+  const first = promptsEl.querySelector(".prompt.hot");
+  if (first) first.scrollIntoView({block: "nearest", behavior: "smooth"});
+}
+document.getElementById("showAllPrompts").addEventListener("click", e => { e.preventDefault(); showStep(-1); });
+document.addEventListener("keydown", e => { if (e.key === "Escape") showStep(-1); });
+document.getElementById("workflow").addEventListener("click", e => {
+  if (!e.target.closest(".step, .prompt, a, button")) showStep(-1);
+});
+pathEl.addEventListener("click", e => {
+  const st = e.target.closest(".step"); if (!st) return;
+  const i = +st.dataset.i;
+  showStep(st.classList.contains("on") ? -1 : i);
+});
+
+/* ---------------- Scenarios ---------------- */
+// step indexes (0-based) match the workflow path
+const scenarios = [
+  {k:"Approver counters", reopen:[], keep:[4,5,6], next:[7],
+   why:"The seller asked for 20% off. That puts margin below the floor.",
+   what:"Finance doesn't say no. Finance approves two options instead: 12% for 3 years, or 16% for 4 years.",
+   held:"The Manager and Legal don't look again. Both options are a smaller discount than they already approved.",
+   resolve:"The seller offers Acme either option right away. If Acme accepts one, the deal is approved on the spot. No new review.",
+   saves:"No restart. A no becomes options the seller can use.",
+   tries:[{role:"approver", who:"Finance", t:"Counter with the options that pass."}]},
+  {k:"Customer asks for more", reopen:[6], keep:[4,5], next:[],
+   why:"Acme says 12% isn't enough. They want 18% for 3 years.",
+   what:"18% is outside what Finance approved, so only Finance is asked again.",
+   held:"The Manager and Legal don't look again. The terms didn't change.",
+   resolve:"If Finance agrees, the seller offers 18%. If not, the seller goes back with 12%, or offers 16% for a 4-year term.",
+   saves:"One reviewer, not the whole chain.",
+   tries:[{role:"seller", who:"Seller", t:"/request-approval Acme came back asking for 18% at 3 years."}]},
+  {k:"Seller disagrees, then escalates", reopen:[6], keep:[4,5], next:[],
+   why:"The seller thinks Finance's options will lose the deal to the competitor.",
+   what:"The seller pushes back, with a reason. Finance looks again. If Finance still says no, it goes up one level, to the CFO. The CFO sees both sides and the prices.",
+   held:"The Manager's approval stays, and Legal keeps going.",
+   resolve:"The CFO decides, from the summary or in a 15-minute meeting. That answer is final. If Acme later brings new facts, the CFO gets one more look.",
+   saves:"One escalation, one final answer.",
+   tries:[{role:"seller", who:"Seller", t:"/request-approval I disagree with Finance. Acme needs 15% at 3 years to beat the competitor."},
+          {role:"approver", who:"Finance", t:"/review-approval I'm finance. I stand by my range."},
+          {role:"seller", who:"Seller", t:"/request-approval Escalate."},
+          {role:"approver", who:"CFO", t:"/review-approval I'm the CFO. What's waiting for me?"}]},
+  {k:"Legal says no to net-60", reopen:[], keep:[4,6], next:[],
+   why:"Acme asked for 60 days to pay. Legal says no.",
+   what:"The deal goes ahead on standard terms: 30 days to pay.",
+   held:"The price approvals stay. Payment terms don't change the price.",
+   resolve:"The seller tells Acme: the price is approved, and payment is the standard 30 days.",
+   saves:"A no on terms doesn't stop the deal.",
+   tries:[{role:"approver", who:"Legal", t:"Reject net-60, we need standard terms."}]},
+];
+const miniEl = document.getElementById("miniPath");
+miniEl.innerHTML = renderPath(false);
+const scenListEl = document.getElementById("scenList");
+scenListEl.innerHTML = scenarios.map((c,i) => `<button class="scen" data-i="${i}"><b>${c.k}</b></button>`).join("");
+function showScen(i) {
+  const c = scenarios[i];
+  scenListEl.querySelectorAll(".scen").forEach(b => b.classList.toggle("on", +b.dataset.i === i));
+  miniEl.querySelectorAll(".step").forEach(el => {
+    const n = +el.dataset.i;
+    el.classList.remove("reopen","keep","skip");
+    if (c.reopen.includes(n)) el.classList.add("reopen");
+    else if (c.keep.includes(n) || c.next.includes(n)) el.classList.add("keep");
+    else el.classList.add("skip");
+  });
+  document.getElementById("scenDetail").innerHTML = `
+    <h3>${c.k}</h3>
+    <p><b>Why:</b> ${c.why}</p>
+    <p><b>What happens:</b> ${c.what}</p>
+    <p><b>What stays:</b> ${c.held}</p>
+    <p><b>How it moves forward:</b> ${c.resolve}</p>
+    <div class="saves">${c.saves}</div>
+    <div class="try-list">${c.tries.map(p => `<div class="prompt ${p.role}"><span class="pn"></span><span class="pw">${p.who}</span><span class="pt">${p.t}</span><button class="copy" data-t="${p.t.replace(/"/g,'&quot;')}">Copy</button></div>`).join("")}</div>`;
+}
+scenListEl.addEventListener("click", e => { const b = e.target.closest(".scen"); if (b) showScen(+b.dataset.i); });
+document.getElementById("scenDetail").addEventListener("click", e => {
+  const b = e.target.closest(".copy"); if (!b) return;
+  navigator.clipboard.writeText(b.dataset.t).then(() => { b.textContent = "Copied"; b.classList.add("done"); });
+});
+showScen(0);
+
+/* ---------------- Renewal path ---------------- */
+const renewSteps = [
+  {t:"Watch", who:"Agent", does:"Every account, daily"},
+  {t:"Usage", who:"Agent", does:"Reads usage, forecasts size"},
+  {t:"Opportunity & risk", who:"Agent", does:"Grow, keep, or save"},
+  {t:"Recommend", who:"Seller", does:"Right-size or upgrade, cited"},
+  {t:"Price", who:"CPQ", does:"Prices the renewal"},
+  {t:"Approve", who:"Approvers", gate:true, does:"Only if a discount is asked"},
+  {t:"Send", who:"Seller", gate:true, does:"Proposal, a person sends"},
+  {t:"Renewed", who:"Customer", does:"Signed on time"},
+];
+document.getElementById("renewPath").innerHTML = renewSteps.map((s,i) =>
+  `<div class="step${s.gate ? " gate" : ""}${s.nw ? " new" : ""}"><div class="n">${i+1}${s.nw ? ' <span class="newtag">new</span>' : ''}</div><div class="t">${s.t}</div><div class="who">${s.who}</div><div class="does">${s.does}</div></div>`
+).join("");
+
+/* ---------------- Personas ---------------- */
+const personas = [
+  ["Sellers", "Chasing approvals", "Selling"],
+  ["Deal desk", "Assembling facts", "Judgment on hard deals; owning policy"],
+  ["Finance & Legal", "Digging through emails", "Deciding on evidence"],
+  ["Sales ops & RevOps", "Fixing routing, manual reports", "Data quality and insight"],
+  ["Leadership", "Guessing why deals slip", "Steering with data"],
+];
+document.getElementById("personaRows").innerHTML = personas.map(p => `<tr>${p.map(c => `<td>${c}</td>`).join("")}</tr>`).join("");
+
+/* ---------------- Keyboard nav + active link ---------------- */
+const sections = [...document.querySelectorAll("section")];
+function currentIndex() {
+  const y = window.scrollY + 80;
+  let idx = 0;
+  sections.forEach((s,i) => { if (s.offsetTop <= y) idx = i; });
+  return idx;
+}
+document.addEventListener("keydown", e => {
+  if (["ArrowRight","PageDown"].includes(e.key)) { e.preventDefault(); const i = Math.min(currentIndex()+1, sections.length-1); sections[i].scrollIntoView(); }
+  if (["ArrowLeft","PageUp"].includes(e.key)) { e.preventDefault(); const i = Math.max(currentIndex()-1, 0); sections[i].scrollIntoView(); }
+  const n = parseInt(e.key, 10);
+  if (document.body.dataset.inArch === "1" && n >= 1 && n <= 4) selectWorkflow(Object.keys(workflows)[n-1]);
+  if (document.body.dataset.inArch === "1" && e.key === "0") selectWorkflow("");
+});
+const navLinks = [...document.querySelectorAll("nav a")];
+window.addEventListener("scroll", () => {
+  const id = sections[currentIndex()].id;
+  const wf = ["bigpicture", "guided", "workflow", "scenarios", "renew"], disc = ["appx-governance", "appx-consumption"];
+  const sub = {scenarios: "workflow"}[id] || id;
+  navLinks.forEach(a => a.classList.toggle("active", a.getAttribute("href") === "#" + sub));
+  document.querySelectorAll("nav .ddt").forEach(d => d.classList.toggle("active",
+    (d.parentElement.dataset.group === "workflows" && wf.includes(id)) || (d.parentElement.dataset.group === "discussion" && disc.includes(id))));
+  document.body.dataset.inArch = id === "architecture" ? "1" : "0";
+});
+
+/* Deep links: ?s=architecture&wf=approval&step=3 (also useful to jump straight to a slide during the demo) */
+const qp = new URLSearchParams(location.search);
+if (qp.get("wf")) selectWorkflow(qp.get("wf"));
+if (qp.get("step")) showStep(+qp.get("step") - 1);
+if (qp.get("only")) sections.forEach(x => { if (x.id !== qp.get("only")) x.style.display = "none"; });
+const target = qp.get("s") || location.hash.slice(1);
+if (target && document.getElementById(target)) setTimeout(() => document.getElementById(target).scrollIntoView(), 0);
+</script>
+</body>
+</html>

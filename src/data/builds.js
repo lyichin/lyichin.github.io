@@ -1,5 +1,5 @@
 // Builds — flagship outcomes
-// Each: title, outcome (short kicker), story (full paragraph shown when expanded)
+// Each: title, outcome (short kicker), story (full paragraph shown when expanded), optional link + linkLabel
 
 export const builds = [
   {
@@ -15,6 +15,15 @@ export const builds = [
     outcome: '600+ users, 4,000+ tool calls.',
     story:
       "Shipped a 0-to-1 agentic GTM system embedded in Slack. AEs and CSMs ask how is my customer, who or what or when to sell. The agent reasons over the product signals SSOT and routes across RAG, structured lookup, and ML lookalike. 600+ users and 4,000+ tool calls in weeks, with skeptical, quota-carrying field orgs.",
+  },
+  {
+    id: 'agentic-cpq',
+    title: 'The agentic CPQ, built in Claude Code',
+    outcome: 'Quote to signed deal, every claim cited.',
+    story:
+      "A working prototype of how sellers and approvers close deals with Claude. Skills for guided selling, approvals, and renewals run over mock CPQ, context, approval, and audit tools. Claude does the messy work, CPQ does the math, people decide. The agent pre-checks each deal against pricing policy and the margin floor, routes approvers in the fastest valid order, and flags a planted prompt injection. All data is simulated.",
+    link: '/agentic-cpq/',
+    linkLabel: 'Walk through the deck',
   },
   {
     id: 'monetization',

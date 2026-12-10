@@ -27,6 +27,13 @@ export default function Builds() {
             {isOpen && (
               <div className="build-story">
                 <p>{b.story}</p>
+                {b.link && (
+                  <p>
+                    <a href={b.link} target="_blank" rel="noopener noreferrer">
+                      {b.linkLabel} →
+                    </a>
+                  </p>
+                )}
               </div>
             )}
           </div>
